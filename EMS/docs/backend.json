@@ -1,0 +1,386 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the ExpensaFlow application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "Reference to the Company this user belongs to. (Relationship: Company 1:N User)"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the user."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user (e.g., Admin, Manager, Employee)."
+        },
+        "reportingManagerId": {
+          "type": "string",
+          "description": "Reference to the User who is the reporting manager. (Relationship: User 1:N User (Self-Referential))"
+        }
+      },
+      "required": [
+        "id",
+        "companyId",
+        "firstName",
+        "lastName",
+        "email",
+        "role"
+      ]
+    },
+    "Company": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Company",
+      "type": "object",
+      "description": "Represents a company using the ExpensaFlow application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Company entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the company."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "description": "The default currency code for the company (e.g., USD, EUR)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "defaultCurrency"
+      ]
+    },
+    "Expense": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Expense",
+      "type": "object",
+      "description": "Represents an expense submitted by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Expense entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who submitted the expense. (Relationship: User 1:N Expense)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the expense in the original currency."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency code of the expense (e.g., USD, EUR)."
+        },
+        "companyCurrencyAmount": {
+          "type": "number",
+          "description": "The amount of the expense converted to the company's default currency."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the expense (e.g., Travel, Food, Office)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the expense."
+        },
+        "date": {
+          "type": "string",
+          "description": "The date the expense was incurred.",
+          "format": "date-time"
+        },
+        "receiptURL": {
+          "type": "string",
+          "description": "URL to the uploaded receipt image/PDF.",
+          "format": "uri"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the expense (e.g., Draft, Waiting for Approval, Approved, Rejected)."
+        },
+        "tagIds": {
+          "type": "array",
+          "description": "References to Tags. (Relationship: Tag N:N Expense)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "amount",
+        "currency",
+        "companyCurrencyAmount",
+        "category",
+        "description",
+        "date",
+        "status"
+      ]
+    },
+    "ApprovalWorkflow": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ApprovalWorkflow",
+      "type": "object",
+      "description": "Represents an approval workflow for an expense.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ApprovalWorkflow entity."
+        },
+        "expenseId": {
+          "type": "string",
+          "description": "Reference to the Expense this workflow applies to. (Relationship: Expense 1:1 ApprovalWorkflow)"
+        },
+        "approverId": {
+          "type": "string",
+          "description": "Reference to the User who is responsible for approving the expense at this stage. (Relationship: User 1:N ApprovalWorkflow)"
+        },
+        "approvalOrder": {
+          "type": "number",
+          "description": "The order in which the approvers must approve the expense."
+        },
+        "status": {
+          "type": "string",
+          "description": "The approval status (e.g., Pending, Approved, Rejected)."
+        },
+        "comments": {
+          "type": "string",
+          "description": "Comments added by the approver."
+        }
+      },
+      "required": [
+        "id",
+        "expenseId",
+        "approverId",
+        "approvalOrder",
+        "status"
+      ]
+    },
+    "ApprovalRule": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ApprovalRule",
+      "type": "object",
+      "description": "Represents a rule for approving expenses.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ApprovalRule entity."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "Reference to the Company this rule belongs to. (Relationship: Company 1:N ApprovalRule)"
+        },
+        "category": {
+          "type": "string",
+          "description": "The expense category this rule applies to (e.g., Travel, Food, Office)."
+        },
+        "ruleType": {
+          "type": "string",
+          "description": "The type of approval rule (e.g., Sequential, Percentage, Specific Approver, Hybrid)."
+        },
+        "approverIds": {
+          "type": "array",
+          "description": "References to Users who are approvers for this rule. (Relationship: User N:N ApprovalRule)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "percentage": {
+          "type": "number",
+          "description": "The percentage of approvers required for approval (for Percentage rule type)."
+        }
+      },
+      "required": [
+        "id",
+        "companyId",
+        "category",
+        "ruleType"
+      ]
+    },
+    "Tag": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Tag",
+      "type": "object",
+      "description": "Represents a tag that can be associated with expenses.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Tag entity."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "Reference to the Company this tag belongs to. (Relationship: Company 1:N Tag)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the tag."
+        }
+      },
+      "required": [
+        "id",
+        "companyId",
+        "name"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/companies/{companyId}",
+        "definition": {
+          "entityName": "Company",
+          "schema": {
+            "$ref": "#/backend/entities/Company"
+          },
+          "description": "Stores company information. Each company has a unique ID.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user information. Includes the 'companyId' field for authorization purposes.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/expenses/{expenseId}",
+        "definition": {
+          "entityName": "Expense",
+          "schema": {
+            "$ref": "#/backend/entities/Expense"
+          },
+          "description": "Stores expenses submitted by a specific user. Ensures path-based ownership for secure access.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who submitted the expense."
+            },
+            {
+              "name": "expenseId",
+              "description": "The unique identifier for the expense."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/expenses/{expenseId}/approvalWorkflows/{approvalWorkflowId}",
+        "definition": {
+          "entityName": "ApprovalWorkflow",
+          "schema": {
+            "$ref": "#/backend/entities/ApprovalWorkflow"
+          },
+          "description": "Stores approval workflows associated with an expense. The expenseId identifies the specific expense.",
+          "params": [
+            {
+              "name": "expenseId",
+              "description": "The unique identifier for the expense."
+            },
+            {
+              "name": "approvalWorkflowId",
+              "description": "The unique identifier for the approval workflow."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/approvalRules/{approvalRuleId}",
+        "definition": {
+          "entityName": "ApprovalRule",
+          "schema": {
+            "$ref": "#/backend/entities/ApprovalRule"
+          },
+          "description": "Stores approval rules configured by admins for a specific company.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "approvalRuleId",
+              "description": "The unique identifier for the approval rule."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/tags/{tagId}",
+        "definition": {
+          "entityName": "Tag",
+          "schema": {
+            "$ref": "#/backend/entities/Tag"
+          },
+          "description": "Stores tags that can be associated with expenses within a company.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "tagId",
+              "description": "The unique identifier for the tag."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "roles_admin",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Indicates admin privileges. The existence of a document grants admin access.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the ExpensaFlow application. It leverages denormalization to avoid hierarchical authorization dependencies and structural segregation to simplify security rules. The structure incorporates membership maps for collaborative data access and maintains radical consistency in naming conventions.\n\n**Authorization Independence:** User roles and company information are denormalized where necessary to ensure that authorization checks can be performed without needing to fetch parent documents, enabling atomic operations and simplifying security rules.\n\n**QAPs Support:**\n\n*   **List Operations:** Collections are segregated based on access requirements, enabling secure `list` operations. For instance, expenses are stored under the user's ID (`/users/{userId}/expenses/{expenseId}`), allowing listing expenses only for the authenticated user.\n*   **Role-Based Access:** Admin-related data (e.g., approval rules) are stored separately to ensure that only admins can access them. The existence of a document in the `/roles_admin/{uid}` collection determines admin privileges.\n*   **Membership Maps:** For collaborative entities, membership maps are used to define roles and permissions. This approach ensures that listing and accessing collaborative data are secure and efficient."
+  }
+}

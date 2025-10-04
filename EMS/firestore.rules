@@ -1,0 +1,156 @@
+/**
+ * @fileoverview Firestore Security Rules for ExpensaFlow.
+ *
+ * Core Philosophy: This ruleset enforces a strict ownership model for user data,
+ * with role-based access for administrative functions. Data is structured to
+ * minimize the need for complex queries and ensure authorization can be
+ * performed efficiently.  The rules prioritize security, defaulting to
+ * denial unless explicitly allowed.
+ *
+ * Data Structure:
+ * - /companies/{companyId}: Stores company information.
+ * - /users/{userId}: Stores user information.
+ * - /users/{userId}/expenses/{expenseId}: Stores expenses for a specific user.
+ * - /expenses/{expenseId}/approvalWorkflows/{approvalWorkflowId}: Stores approval workflows for expenses.
+ * - /companies/{companyId}/approvalRules/{approvalRuleId}: Stores approval rules for companies.
+ * - /companies/{companyId}/tags/{tagId}: Stores tags for companies.
+ * - /roles_admin/{userId}: Indicates admin privileges.
+ *
+ * Key Security Decisions:
+ * - Users can only access their own data (expenses).
+ * - Administrative functions are restricted to users with the "Admin" role, verified by presence in `/roles_admin/{userId}`.
+ * - `list` operations are generally restricted to the owner of the data, except for the `/users` collection which is only accessible to Admins.
+ * - Data required for authorization is denormalized to avoid costly `get()` calls.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Allows admins to list all users.
+     * @path /users/{userId}
+     * @allow (list) if the requesting user is an admin.
+     * @deny (list) if the requesting user is not an admin.
+     * @principle Restricts listing users to administrators.
+     */
+    match /users/{userId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId) && isUserUpdateValid(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Enforces owner-only access to expenses for a specific user.
+     * @path /users/{userId}/expenses/{expenseId}
+     * @allow (create) if the user is creating an expense for themselves.
+     * @allow (get, list) if the user is the owner.
+     * @allow (update, delete) if the user is the owner and the expense exists.
+     * @deny (create, get, list, update, delete) if the user is not the owner.
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId}/expenses/{expenseId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Restricts access to company documents to authenticated users.
+     * @path /companies/{companyId}
+     * @allow (get, list) to any authenticated user.
+     * @allow (create, update, delete) to no one.
+     * @principle Restricts write access to company data.
+     */
+    match /companies/{companyId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin(); //can only see companies if admin
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+     /**
+      * @description Restricts access to approval workflows associated with an expense.
+      * @path /expenses/{expenseId}/approvalWorkflows/{approvalWorkflowId}
+      * @allow (get, list) to any authenticated user.
+      * @allow (create, update, delete) to no one.
+      */
+    match /expenses/{expenseId}/approvalWorkflows/{approvalWorkflowId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Restricts access to approval rules to company admins.
+     * @path /companies/{companyId}/approvalRules/{approvalRuleId}
+     * @allow (get, list, create, update, delete) to admins.
+     * @deny (get, list, create, update, delete) to non-admins.
+     * @principle Restricts management of approval rules to administrators.
+     */
+    match /companies/{companyId}/approvalRules/{approvalRuleId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Restricts access to tags to company admins.
+     * @path /companies/{companyId}/tags/{tagId}
+     * @allow (get, list, create, update, delete) to admins.
+     * @deny (get, list, create, update, delete) to non-admins.
+     * @principle Restricts management of tags to administrators.
+     */
+    match /companies/{companyId}/tags/{tagId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Grants admin privileges to users with a document in this collection.
+     * @path /roles_admin/{userId}
+     * @allow (get, create) if the user ID matches the authenticated user ID.
+     * @deny (update, delete, list) always.
+     * @principle Defines admin privileges based on document existence.
+     */
+    match /roles_admin/{userId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+    function isExistingOwner(userId) {
+    return isOwner(userId) && exists(resource);
+  }
+
+  function isAdmin() {
+    return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+  }
+
+    function isUserUpdateValid(userId) {
+    return request.resource.data.id == resource.data.id;
+  }
+}
